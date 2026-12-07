@@ -1,0 +1,111 @@
+from google.colab import files
+from pathlib import Path
+import shutil
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+uploaded = files.upload()
+csv_files = [name for name in uploaded if name.lower().endswith(".csv")]
+if len(csv_files) != 1:
+    raise ValueError("Upload exactly one integrated CSV.")
+
+crashes = pd.read_csv(csv_files[0], low_memory=False)
+results = Path("chicago_results")
+results.mkdir(exist_ok=True)
+
+crash_id = crashes["CRASH_RECORD_ID"]
+date = pd.to_datetime(crashes["CRASH_DATE"], errors="coerce")
+injury_total = pd.to_numeric(crashes["INJURIES_TOTAL"], errors="coerce")
+known = injury_total.ge(0) & injury_total.mod(1).eq(0)
+
+checks = {
+    "Rows": len(crashes),
+    "Columns": len(crashes.columns),
+    "Missing crash IDs": crash_id.isna().sum(),
+    "Duplicate crash IDs": crash_id.dropna().duplicated().sum(),
+    "Duplicate rows": crashes.duplicated().sum(),
+    "First crash": date.min(),
+    "Last crash": date.max(),
+    "Unparseable or missing dates": date.isna().sum(),
+    "Dates outside March–October 2026": (date.lt("2026-03-01") | date.ge("2026-11-01")).sum(),
+    "No People match": crashes["TOTAL_PEOPLE"].isna().sum(),
+    "No Vehicles match": crashes["TOTAL_UNITS"].isna().sum(),
+    "Missing or invalid injury total": (~known).sum(),
+}
+for label, original, joined in [
+    ("Units", "NUM_UNITS", "TOTAL_UNITS"),
+    ("Injuries", "INJURIES_TOTAL", "TOTAL_INJURED_PEOPLE"),
+    ("Fatalities", "INJURIES_FATAL", "TOTAL_FATAL_INJURIES"),
+]:
+    comparable = crashes[original].notna() & crashes[joined].notna()
+    checks[f"{label} compared"] = comparable.sum()
+    checks[f"{label} with different counts"] = (comparable & crashes[original].ne(crashes[joined])).sum()
+
+validation = pd.Series(checks, name="Value")
+display(validation.to_frame())
+validation.to_csv(results / "validation.csv")
+if checks["Missing crash IDs"] or checks["Duplicate crash IDs"]:
+    raise ValueError("Fix missing or duplicate crash IDs before calculating rates.")
+
+unknown_codes = ["UNKNOWN", "UNKNOWN/NA", "UNKNOWN / NA", "NOT REPORTED", "UNREPORTED"]
+missingness = pd.DataFrame({
+    "Blank": crashes.isna().sum(),
+    "Blank (%)": crashes.isna().mean().mul(100).round(2),
+    "Explicit unknown": crashes.isin(unknown_codes).sum(),
+})
+display(missingness.sort_values("Blank", ascending=False).head(12))
+missingness.to_csv(results / "missingness.csv")
+
+age = pd.to_numeric(crashes["AVERAGE_DRIVER_AGE"], errors="coerce")
+age_groups = pd.cut(
+    age.where(age.between(0, 120)),
+    bins=[0, 18, 25, 35, 45, 55, 65, float("inf")],
+    labels=["Under 18", "18–24", "25–34", "35–44", "45–54", "55–64", "65+"],
+    right=False,
+)
+factors = {
+    "Road surface": crashes["ROADWAY_SURFACE_COND"],
+    "Weather": crashes["WEATHER_CONDITION"],
+    "Lighting": crashes["LIGHTING_CONDITION"],
+    "Most common vehicle type": crashes["MOST_COMMON_VEHICLE_TYPE"],
+    "Average driver age": age_groups,
+    "Most common driver action": crashes["MOST_COMMON_DRIVER_ACTION"],
+}
+# Keep unknown injury totals blank so count() skips them.
+injured = injury_total.gt(0).where(known)
+print(f"Overall injury rate: {injured.sum():,} of {injured.count():,} ({injured.mean():.2%})")
+
+tables = []
+for factor, categories in factors.items():
+    group = categories.astype("string").fillna("(blank)")
+    summary = injured.groupby(group).agg(
+        total_crashes="size", known_outcomes="count", injury_crashes="sum"
+    )
+    summary.index.name = "category"
+    summary["injury_rate_pct"] = 100 * summary["injury_crashes"] / summary["known_outcomes"]
+    summary = summary.sort_values("known_outcomes", ascending=False).reset_index()
+    summary.insert(0, "factor", factor)
+    tables.append(summary)
+
+rates = pd.concat(tables, ignore_index=True)
+display(rates.round({"injury_rate_pct": 2}))
+rates.to_csv(results / "injury_rates.csv", index=False)
+
+for factor, table in rates.groupby("factor", sort=False):
+    recorded = ~table["category"].isin(unknown_codes + ["(blank)"])
+    plot_data = table.loc[recorded & table["known_outcomes"].ge(100)]
+    plot_data = plot_data.sort_values("injury_rate_pct")
+    if plot_data.empty:
+        continue
+
+    figure, axis = plt.subplots(figsize=(8, 1.5 + 0.35 * len(plot_data)), layout="constrained")
+    axis.barh(plot_data["category"], plot_data["injury_rate_pct"], color="#146b77")
+    axis.set_title(factor)
+    axis.set_xlabel("Reported crashes with at least one injury (%)")
+    figure.savefig(results / f"{factor.lower().replace(' ', '_')}.png", dpi=150)
+    plt.show()
+    plt.close(figure)
+
+archive = shutil.make_archive("Chicago_Crash_Results", "zip", root_dir=results)
+files.download(archive)
