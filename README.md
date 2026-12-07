@@ -20,6 +20,10 @@ I found the datasets, cleaned the 3 datasets, and integrated them. I also perfor
 
 I helped select our new project topic after we changed datasets and contributed to the status report. For the final project, I wrote the Reproducing and References sections of the report. I checked them against the repository, the Snakemake workflow, and the course requirements, so that the commands, file names, software versions, and data sources matched. I also corrected and updated parts of the README. I tested the workflow from a fresh clone on my own computer and resolved the setup problems that came up. I reviewed the data quality and cleaning sections of the report. I helped prepare the final submission.
 
+### Stephanie Li
+
+For the final project, I primarily completed the data analysis following Suha's dataset preparation and integrations. I created visualizations and completed a written explanation of our findings. I assisted with looking over our project report draft and wrote the findings portion, and reviewed project quality before final submission.
+
 ## Summary
 
 For our project, we wanted to understand how road conditions, environmental factors, vehicle characteristics, and driver characteristics are associated with traffic crash severity in Chicago. Traffic crashes are a major public safety concern, and understanding the factors associated with injuries can provide useful information for transportation planning and road safety improvements.
