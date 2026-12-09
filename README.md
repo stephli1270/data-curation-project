@@ -25,6 +25,8 @@ I helped select our new project topic after we changed datasets and contributed 
 I assisted with database finding and integration. I did the primary data analysis and wrote the Findings section of our final report. I uploaded relevant work and information, reviewed our work for quality, and completed the final check before submission.
 
 
+**Introduction**
+
 For our project, we wanted to understand how road conditions, environmental factors, vehicle characteristics, and driver characteristics are associated with traffic crash severity in Chicago. Traffic crashes are a major public safety concern, and understanding the factors associated with injuries can provide useful information for transportation planning and road safety improvements.
 
 **Research question:** How are road conditions, weather, lighting, vehicle characteristics, and driver characteristics associated with injury severity in reported Chicago traffic crashes?
